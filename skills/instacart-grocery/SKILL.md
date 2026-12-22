@@ -1,25 +1,36 @@
 ---
 name: instacart-grocery
-description: Builds the family's Instacart cart from a pasted grocery list (e.g. copied from the shared Alexa shopping list) by matching each item against a maintained preferred-products guide, instead of typing out full product names and brands every time. Use this whenever the user pastes or types a shopping list and wants it turned into an Instacart order, asks to place the grocery/Instacart order, mentions the Alexa list, "Beach House" or the Katonah house list, or names either store (DeCicco & Sons / Stop & Shop) directly. Adds only what's on the pasted list or explicitly requested — never adds items unprompted just because they're usual.
+description: Builds the family's Instacart cart from the shared Alexa shopping list, read live from Home Assistant (or pasted in), by matching each item against a preferred-products guide and past Instacart orders. Use this whenever the user wants a shopping list turned into an Instacart order, asks to place the grocery/Instacart order, mentions the Katonah or Beach House shopping list, or names DeCicco & Sons or Stop & Shop. Also use it when an Instacart order has been delivered and the Alexa list needs updating. Adds only what's on the list or explicitly requested - never adds items unprompted just because they're usual.
 ---
 
 # Instacart Grocery
 
-Turns a pasted shopping list into an Instacart cart, using a maintained product guide to resolve shorthand ("bacon," "ramen," "chips") into the family's actual preferred brand/product, instead of guessing cold or asking about every single item. Adds only what's on the list (or what the user explicitly asks for) — nothing goes in automatically just because it's a "usual" item.
+Turns the family's Alexa shopping list into an Instacart cart, using a maintained product guide and past order history to resolve shorthand ("bacon," "ramen," "chips") into the family's actual preferred brand/product, instead of guessing cold or asking about every single item. Adds only what's on the list (or what the user explicitly asks for) — nothing goes in automatically just because it's a "usual" item.
 
 ## Why this exists
 
-The family manages groceries with a shared Alexa list — easy to add to by voice, but it doesn't translate cleanly into specific Instacart products ("bacon" could mean several things). This skill bridges that gap: paste the list, and each item gets matched against a maintained guide of preferred brands built from past orders and corrections, then added to the cart for review.
+The family manages groceries with a shared Alexa list — easy to add to by voice, but it doesn't translate cleanly into specific Instacart products ("bacon" could mean several things). This skill bridges that gap: it reads the list from Home Assistant, matches each item against a maintained guide of preferred brands, falls back to actual order history, then builds the cart for review.
 
-## Step 1: Figure out the retailer
+## Step 1: Get the list and the retailer
 
-- If the pasted list carries a household name (e.g. "Beach House"), use that directly — Beach House → Stop & Shop (Lavallette); the Katonah-side list → DeCicco & Sons.
-- If there's no name on the list to go by, fall back to the seasonal default used elsewhere in this repo: Stop & Shop (Lavallette) for late June through early September, DeCicco & Sons (Katonah) otherwise.
-- State whichever assumption is being made and let the user correct it.
+If the user pasted a list, use that. Otherwise read it from Home Assistant: list the to-do lists with `ha_get_todo`, find the right one by its friendly name (not a hard-coded entity ID), then read its `needs_action` items.
+
+| List name | Retailer |
+|---|---|
+| Alexa Katonah Shopping List | DeCicco & Sons |
+| Alexa Beach House Shopping List | Stop & Shop (Lavallette) |
+
+- If the user doesn't say which list, use the seasonal default: Beach House for late June through early September, Katonah otherwise. State the assumption and let the user correct it.
+- A pasted list with no household name uses the same default.
+- If Home Assistant can't be reached, say so and ask the user to paste the list.
+- Keep each item's `uid` for Step 6.
+- Ordered items stay on the list until they're delivered, so an open item may already be on its way. Before building a new cart, look in Gmail for recent Instacart orders to that store. If one was delivered but not reconciled, offer to do Step 6 first. If one is still pending, ask which items it covers so they aren't ordered twice.
 
 Call the `cart` tool with `retailer_name` set accordingly. If a different retailer is already active in the session, confirm before switching.
 
-## Step 2: Parse the pasted list
+## Step 2: Parse the list
+
+Items from Home Assistant are already clean: use each `summary` as the item name. The rest of this step is for pasted lists.
 
 Lists are usually copied straight from the Alexa app, and **the export format is not stable** — Alexa/the app changes how it renders a copy-paste from one time to the next. Don't assume a single fixed template; instead recognize the pattern generically each time:
 
@@ -30,7 +41,7 @@ Lists are usually copied straight from the Alexa app, and **the export format is
 
 If the list arrives in some other format entirely (plain lines, freeform text, a screenshot), apply the same principle: pull out the real item names and drop everything that's just metadata.
 
-## Step 3: Match each item against the product guide
+## Step 3: Match each item: guide first, then order history
 
 The guide lives in [references/staples.md](references/staples.md) — read it fresh each time, since it's updated as preferences change.
 
@@ -38,21 +49,54 @@ The guide lives in [references/staples.md](references/staples.md) — read it fr
 2. Respect retailer scope: skip a DeCicco-only entry (e.g. the bakery bread) if Stop & Shop is active, and use the retailer-appropriate variant where the guide lists one per store (e.g. black bean brand).
 3. If a term is genuinely ambiguous between two guide entries (e.g. plain "mac and cheese" could mean Stouffer's or Beecher's), ask which one rather than guessing.
 4. **If the item text isn't actually a product description** — it names a family member (e.g. "Deep cereal" means a cereal for Deep, not a product called that), or describes an occasion/use rather than a thing to buy (e.g. "bread for grilled cheese" — possibly a different bread than the guide's usual bakery loaf) — don't search it literally. Ask the user what specific product is meant, then treat their answer as a fresh item to resolve (guide match, or browse per below).
-5. Anything left with no guide match at all is a genuinely new/one-off item (e.g. shampoo, fig jam) — don't guess a brand or grab whichever result comes back first. Hand these off to Step 4's browse path instead of adding them blind.
+5. Check order history (below) for anything the guide didn't settle, and to spot guide items the family has since moved away from.
+6. Anything with no match in either is a genuinely new item - don't guess a brand or grab whichever result comes back first. Hand it to Step 4's browse path.
+
+### Using order history
+
+The Instacart connector can't see past orders. Subtotal can: call `get_purchases` with `retailer_id: "instacart"` and `limit: 100`, saving the result to a file (it's large), then search item descriptions with a script. Try synonyms too (dumplings: wonton, potsticker, gyoza). Fetch once per run, and don't save the history into this skill.
+
+- **Bought in 2+ orders, one clear product:** treat as a match and use its product name.
+- **Bought once:** offer it as a suggestion and confirm. History records what was delivered, so a single purchase may be a shopper's substitution.
+- **Several products compete, or the most frequent isn't the most recent:** ask, giving the count and last date for each.
+- **Similar but not the same thing** (raw shrimp for "fried shrimp"): not a match.
+- **Guide and history disagree:** if recent orders have moved to a different product than the guide's, ask, and offer to update the guide.
+- **Store:** Subtotal's order data says only "Instacart," not which store. If it matters, find the Instacart receipt in Gmail, which names the store. The order's `retailer_purchase_id` is the number in the receipt's "Rate your order" link. A product from one store may not exist at the other.
+- **If Subtotal is unavailable or its Instacart sign-in has expired:** say so, continue with the guide alone, and offer to reconnect it.
+
+Ask all open questions together, not one at a time.
 
 ## Step 4: Add items to the cart
 
-Two different paths depending on how each item resolved in Step 3:
+The path depends on how each item resolved in Step 3:
 
 - **Guide match (including a disambiguated one)** — add directly via `quick_add_search_queries` using the guide's specific product name. No need to show options; the product's already known.
-- **No guide match** — use `search_products` (not quick-add) against the active retailer's catalog and show the user a few real options (name, brand/variant, size) pulled from actual results — not invented — so they can pick rather than getting whichever match quick-add would have grabbed silently. Once they pick, add that specific product via the `cart` tool's `item_updates` with its `product_id`.
+- **Confident history match (or one the user confirmed)** — add the same way, using the product name from the order. If quick-add returns a different product, treat it as unmatched.
+- **No match in either** — use `search_products` (not quick-add) against the active retailer's catalog and show the user a few real options (name, brand/variant, size) pulled from actual results — not invented — so they can pick rather than getting whichever match quick-add would have grabbed silently. Once they pick, add that specific product via the `cart` tool's `item_updates` with its `product_id`.
 
 Don't skip anything on the list, and don't add anything that wasn't on it or separately requested.
 
 ## Step 5: Review before checkout
 
-Summarize what was added, noting which items matched the guide (and to what product) versus which were picked from browsed options, so the user can catch a bad match. Use the `cart` tool to pull current contents if a fresh read is useful. Never complete checkout without the user's explicit go-ahead — this skill builds and reviews the cart, it doesn't place the order unattended.
+Summarize what was added, noting which items matched the guide or order history (and to what product) versus which were picked from browsed options, so the user can catch a bad match. Use the `cart` tool to pull current contents if a fresh read is useful. Never complete checkout without the user's explicit go-ahead — this skill builds and reviews the cart, it doesn't place the order unattended.
 
-## Updating the guide
+## Step 6: After delivery, check items off the Alexa list
 
-When a preferred brand changes, or a new shorthand needs mapping (e.g. "ramen" → Nissin Top Ramen), update [references/staples.md](references/staples.md) directly so future lists resolve correctly, rather than only remembering the correction in conversation.
+Never check anything off when it's added to the cart or when the order is placed: items can be out of stock, refunded, or substituted. This step applies when the list came from Home Assistant; a pasted list has nothing to check off.
+
+When building the cart, end with a short record of what each list item was matched to (list item, product, `uid`), so a later run can reconcile it.
+
+When the user says the order arrived, or asks to update the list:
+
+1. **Confirm delivery.** Find the Instacart receipt email in Gmail for that order (subject "Your Instacart family order receipt"). A confirmation email only means the order was placed. No receipt means nothing gets checked off.
+2. **Get what was delivered.** Use the order's items from Subtotal, matched to the receipt by order number (`retailer_purchase_id` is the number in the receipt's "Rate your order" link). The email cuts off its item list, but its Adjustments section shows refunds and replacements. If Subtotal doesn't have the order yet, say so and wait rather than guessing from the partial email.
+3. **Sort each list item:**
+   - **Delivered as ordered:** mark it completed by `uid`; don't delete it.
+   - **Substituted:** leave it on the list, show what came instead, and ask whether that covers it.
+   - **Refunded, out of stock, or never ordered:** leave it on the list.
+   - **Unsure it's the same item:** leave it and ask.
+4. **Report** what was checked off and what's still on the list.
+
+## Suggesting guide updates
+
+When a preferred brand seems to have changed, or a new shorthand needs mapping (e.g. "ramen" → Nissin Top Ramen), suggest the specific edit to [references/staples.md](references/staples.md) and why. Never change the guide automatically: make the edit only if the user agrees. If they decline, leave the guide as it is.
