@@ -36,7 +36,7 @@ Lists are usually copied straight from the Alexa app, and **the export format is
 
 - The item name is the actual grocery item text (e.g. "flour tortillas," "bacon," "Deep cereal").
 - Everything else is noise to discard: quantity/checked-off flags (e.g. a line like `Idea	1	0`), who-added-it and when (e.g. "Samantha Added 24 days ago," or just "Added 25 days ago" with no name), and UI action labels ("Show search result," "Edit," "Delete"). None of this affects what gets added.
-- **Ignore quantity entirely**, however it's represented — the user adjusts quantities in the cart afterward, so every item goes in as a simple add.
+- **Ignore quantity entirely**, however it's represented — the user adjusts quantities in the cart afterward, so every item goes in as a simple add. The one exception is a guide entry that states a default quantity: use that quantity.
 - Attribution (who added an item) is usually irrelevant, but keep it in view for Step 3 — occasionally an item's text only makes sense in light of who added it (see below).
 
 If the list arrives in some other format entirely (plain lines, freeform text, a screenshot), apply the same principle: pull out the real item names and drop everything that's just metadata.

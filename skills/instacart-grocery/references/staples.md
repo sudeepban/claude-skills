@@ -26,7 +26,7 @@ Built from an analysis of 23 past Instacart "family order" receipts (Dec 2025–
 | Item | Shorthand you might see | Notes |
 |---|---|---|
 | TATE'S Chocolate Chip Cookies | cookies, chocolate chip cookies | 12/21 DeCicco orders |
-| Undercover Milk Chocolate Quinoa Crisps | | 15/21 DeCicco orders — kids' snack |
+| Undercover Quinoa Crisps: Dark Chocolate + Sea Salt, and Milk Chocolate | undercover, undercover quinoa, quinoa snacks, undercover quinoa snacks | Kids' snack. **Default quantity: 2 bags**, ideally one of each. If only one of the two is available, add 2 of that one. Never any other variant (e.g. Pumpkin Spice, Blueberries), even if it's all that's in stock |
 | Stouffer's Mac & Cheese (single-serve) | | 9/21 DeCicco, usually 2 per order. If the list just says "mac and cheese," ask whether Stouffer's (quick, freezer) or Beecher's (below) is meant |
 | Beecher's Mac & Cheese | | 5/21 DeCicco. See note above — ask if "mac and cheese" is ambiguous |
 | Beecher's Cheese Sticks | cheese sticks | 5/21 DeCicco |
@@ -56,11 +56,12 @@ Built from an analysis of 23 past Instacart "family order" receipts (Dec 2025–
 
 ## Retailer-specific
 
-Only DeCicco & Sons carries this — skip entirely at Stop & Shop rather than substituting something else.
+Only DeCicco & Sons carries these — skip entirely at Stop & Shop rather than substituting something else.
 
 | Item | Shorthand you might see | Notes |
 |---|---|---|
-| Frank Zurro's or Terranova Bakery Pane Di Casa Bread | bread | DeCicco & Sons only — 6/21 orders. Stop & Shop doesn't carry a comparable bakery bread |
+| Frank Zurro's or Terranova Bakery Pane Di Casa Bread | bread, italian bread | DeCicco & Sons only — 6/21 orders. Stop & Shop doesn't carry a comparable bakery bread |
+| Bibigo Frozen Mini Wontons Chicken & Vegetable Dumplings | dumplings, wontons | This brand and variant specifically. Likely DeCicco & Sons only |
 
 ## Seasonal / occasional
 
