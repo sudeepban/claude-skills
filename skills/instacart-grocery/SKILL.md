@@ -13,7 +13,7 @@ The family manages groceries with a shared Alexa list — easy to add to by voic
 
 ## Step 1: Get the list and the retailer
 
-If the user pasted a list, use that. Otherwise read it from Home Assistant: list the to-do lists with `ha_get_todo`, find the right one by its friendly name (not a hard-coded entity ID), then read its `needs_action` items.
+If the user pasted a list, use that. Otherwise read it from Home Assistant: list the to-do lists with `ha_get_todo`, find the right one by its friendly name (not a hard-coded entity ID), then sync it (below) and read its `needs_action` items.
 
 | List name | Retailer |
 |---|---|
@@ -25,6 +25,12 @@ If the user pasted a list, use that. Otherwise read it from Home Assistant: list
 - If Home Assistant can't be reached, say so and ask the user to paste the list.
 - Keep each item's `uid` for Step 6.
 - Ordered items stay on the list until they're delivered, so an open item may already be on its way. Before building a new cart, look in Gmail for recent Instacart orders to that store. If one was delivered but not reconciled, offer to do Step 6 first. If one is still pending, ask which items it covers so they aren't ordered twice.
+
+**Sync before reading.** Home Assistant can miss items that another household member's Alexa account added ([home-assistant/core#199326](https://github.com/home-assistant/core/issues/199326)), and the list gives no sign that it's out of date. So always run the Home Assistant script "Sync Alexa shopping lists" (`script.sync_alexa_shopping_lists`) first, then read the list.
+
+- The script briefly adds and removes an item called "Syncing" on both lists. Never treat "Syncing" as a grocery item. If one is left behind, mention it.
+- If the script is missing or fails, still read the list, but warn that recent additions may be missing and ask the user to compare it with the Alexa app.
+- Once that issue is fixed, this step can be removed; suggest it to the user.
 
 Call the `cart` tool with `retailer_name` set accordingly. If a different retailer is already active in the session, confirm before switching.
 
@@ -87,6 +93,8 @@ Never check anything off when it's added to the cart or when the order is placed
 When building the cart, end with a short record of what each list item was matched to (list item, product, `uid`), so a later run can reconcile it.
 
 When the user says the order arrived, or asks to update the list:
+
+Sync and re-read the list first, as in Step 1, so it reflects any changes since the order.
 
 1. **Confirm delivery.** Find the Instacart receipt email in Gmail for that order (subject "Your Instacart family order receipt"). A confirmation email only means the order was placed. No receipt means nothing gets checked off.
 2. **Get what was delivered.** Use the order's items from Subtotal, matched to the receipt by order number (`retailer_purchase_id` is the number in the receipt's "Rate your order" link). The email cuts off its item list, but its Adjustments section shows refunds and replacements. If Subtotal doesn't have the order yet, say so and wait rather than guessing from the partial email.
