@@ -70,7 +70,19 @@ The Instacart connector can't see past orders. Subtotal can: call `get_purchases
 - **Store:** Subtotal's order data says only "Instacart," not which store. If it matters, find the Instacart receipt in Gmail, which names the store. The order's `retailer_purchase_id` is the number in the receipt's "Rate your order" link. A product from one store may not exist at the other.
 - **If Subtotal is unavailable or its Instacart sign-in has expired:** say so, continue with the guide alone, and offer to reconnect it.
 
-Ask all open questions together, not one at a time.
+### Asking the open questions
+
+Ask all open questions together, not one at a time, as tappable multiple choice with the `AskUserQuestion` tool. Don't write them as a numbered list for the user to answer in free text.
+
+- First add everything that's already settled to the cart, and run `search_products` for the unmatched items, so every option is a real product at the active store.
+- Use one question per list item, up to 8 in one call. If there are more, make a second call straight after the first.
+- Name the item in the question, with any context needed to decide ("Dumplings: Bibigo wontons came in Sunday's order. What should I do?"). The user may see only the question card.
+- Give 2-4 options per question. Put the best match first and mark it "(Recommended)" only when the guide or order history supports it. Include the size in product options.
+- Make each option a complete action ("Add another bag", "Already have it, check it off"), never a bare yes or no to an either/or question.
+- Where skipping is plausible, make one option "Skip, keep on list". When the item may no longer be wanted, offer "Remove from list" too.
+- Don't add an "Other" option: the card already lets the user type their own answer.
+- If a question is left unanswered, don't add that item. Leave it on the list and say so in the review.
+- If `AskUserQuestion` isn't available, ask in chat with lettered options so the user can reply "1a, 2c".
 
 ## Step 4: Add items to the cart
 
@@ -78,7 +90,7 @@ The path depends on how each item resolved in Step 3:
 
 - **Guide match (including a disambiguated one)** — add directly via `quick_add_search_queries` using the guide's specific product name. No need to show options; the product's already known.
 - **Confident history match (or one the user confirmed)** — add the same way, using the product name from the order. If quick-add returns a different product, treat it as unmatched.
-- **No match in either** — use `search_products` (not quick-add) against the active retailer's catalog and show the user a few real options (name, brand/variant, size) pulled from actual results — not invented — so they can pick rather than getting whichever match quick-add would have grabbed silently. Once they pick, add that specific product via the `cart` tool's `item_updates` with its `product_id`.
+- **No match in either** — use `search_products` (not quick-add) against the active retailer's catalog and offer the user a few real options (name, brand/variant, size) pulled from actual results — not invented — as multiple choice (see "Asking the open questions" in Step 3), so they can pick rather than getting whichever match quick-add would have grabbed silently. Once they pick, add that specific product via the `cart` tool's `item_updates` with its `product_id`.
 
 Don't skip anything on the list, and don't add anything that wasn't on it or separately requested.
 
