@@ -109,13 +109,22 @@ When the user says the order arrived, or asks to update the list:
 Sync and re-read the list first, as in Step 1, so it reflects any changes since the order.
 
 1. **Confirm delivery.** Find the Instacart receipt email in Gmail for that order (subject "Your Instacart family order receipt"). A confirmation email only means the order was placed. No receipt means nothing gets checked off.
-2. **Get what was delivered.** Use the order's items from Subtotal, matched to the receipt by order number (`retailer_purchase_id` is the number in the receipt's "Rate your order" link). The email cuts off its item list, but its Adjustments section shows refunds and replacements. If Subtotal doesn't have the order yet, say so and wait rather than guessing from the partial email.
+2. **Get what was delivered.** Use the order's items from Subtotal, matched to the receipt by order number (`retailer_purchase_id` is the number in the receipt's "Rate your order" link). The email cuts off its item list, but its Adjustments section shows refunds and replacements. If Subtotal doesn't have the order yet, don't guess from the partial email: follow "If Subtotal doesn't have the order yet" below.
 3. **Sort each list item:**
    - **Delivered as ordered:** mark it completed by `uid`; don't delete it.
    - **Substituted:** leave it on the list, show what came instead, and ask whether that covers it.
    - **Refunded, out of stock, or never ordered:** leave it on the list.
    - **Unsure it's the same item:** leave it and ask.
 4. **Report** what was checked off and what's still on the list.
+
+### If Subtotal doesn't have the order yet
+
+This is normal on the day of delivery. Subtotal publishes no sync schedule, but new Instacart orders seem to arrive in an overnight or early-morning sync: an order delivered at 11:11 AM on Dec 23, 2026 appeared at 7:05 AM the next day, about 20 hours later.
+
+- Tell the user the list will be updated the next morning, and leave it unchanged for now. If they'd rather not wait, offer to check off what they confirm arrived.
+- Schedule one check in this chat for 8 AM Eastern the morning after delivery. Don't check hourly unless the user asks. Put the order number, the delivery time and anything the user already settled (such as an accepted substitution) in the scheduled message.
+- At that check, if the order is there, do steps 2-4. If it isn't, use `list_accounts` to see whether the Instacart sign-in has expired, and offer to reconnect it if so. Otherwise schedule one last check for 8 AM the next day. If that finds nothing either, stop and tell the user.
+- When the order appears, mention roughly how long it took. If the timing differs clearly from the above, suggest updating this section.
 
 ## Suggesting guide updates
 
